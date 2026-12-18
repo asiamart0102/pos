@@ -1,5 +1,21 @@
 # Asia Minimart
 
+## 3.6 · Cashier savings
+
+Discounted items show the original unit price crossed out, the current unit price and the total saved across all units on that row. The percentage compares the current price with the regular product price. Bill discounts remain separate. The customer display is unchanged.
+
+Finish any open bill, back up SQLite in Settings, and install AsiaMinimart-v3.6.apk over the existing app.
+
+## 3.5 · Cashier discounts
+
+Back up SQLite in Settings and finish any open bill before installing AsiaMinimart-v3.5.apk over the existing app.
+
+- Edit a product and use Product discount to save a new effective unit price. A percentage is converted to a fixed price on save. Clear both fields to restore the regular price.
+- Tap Item discount beside a bill item to see cost if available and adjust all units of that item for this sale. The starting price includes any product discount.
+- Tap Bill discount beside Total after all items are entered. It applies to the reduced subtotal. Changing items clears the bill discount.
+- Enter the final amount or a percentage off. Check the preview before applying. Reset price removes the adjustment.
+- Customers see only amounts charged. When a bill discount cannot divide evenly, a product may appear on two lines with unit prices one cent apart.
+
 ## Update to 3.4
 
 Finish any open bill and export a local SQLite backup through Settings before updating. Install AsiaMinimart-v3.4.apk over the existing register. Do not uninstall or clear data. The package identifier and signing key are unchanged.
