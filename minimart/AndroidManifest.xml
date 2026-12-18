@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="sg.asiaminimart.pos" android:versionCode="20" android:versionName="3.4">
+ <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
+ <application android:label="Asia Minimart" android:icon="@drawable/logo" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+  <activity android:name=".Register" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboard|keyboardHidden|smallestScreenSize" android:windowSoftInputMode="adjustResize">
+   <intent-filter>
+    <action android:name="android.intent.action.MAIN"/>
+    <category android:name="android.intent.category.LAUNCHER"/>
+   </intent-filter>
+  </activity>
+ </application>
+</manifest>

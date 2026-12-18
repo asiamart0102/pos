@@ -1,0 +1,5 @@
+# Asia Minimart
+Built-in ImageGen edited the [storefront](../ui/AsiaShop.png). The APK bundles the [compressed WebP](../ui/AsiaShop.webp). The [app icon](../ui/AsiaMinimart.png) is unchanged.
+
+## Final prompt
+Precisely edit this transparent miniature storefront. Only adjust the top line ASIA. Move those same four mint green capitals much closer together horizontally into one clearly readable compact word "ASIA", with normal tight logo kerning like ASIA rather than A S I A. Keep the height and weight of the letters. The new ASIA word should be centered above MINIMART, approximately the same overall width as the line MINIMART below it, with a generous empty navy margin left and right. Preserve the second line "MINIMART" unchanged. No other changes. Preserve the identical sign shape, teal awning, glowing lantern, plant, groceries, door, exact position, square composition, scale and transparent background.
