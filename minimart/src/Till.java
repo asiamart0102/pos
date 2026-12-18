@@ -16,7 +16,7 @@ final class Till extends Ui {
     private LinearLayout filters,summary;
     private GridView grid;
     private ListView lines;
-    private TextView total,count,pay,other,empty;
+    private TextView total,count,pay,other,empty,billDeal;
     private JSONArray groups=new JSONArray(),products=new JSONArray();
     private String category="";
     private boolean loose;
@@ -94,7 +94,9 @@ final class Till extends Ui {
         TextView prompt=text("Ready for a sale\n\nScan a barcode or tap a product",17,GRAY,false);
         prompt.setGravity(Gravity.CENTER);flex(right,prompt,1,0);lines.setEmptyView(prompt);
         LinearLayout totals=add(right,row(),6);
-        flex(totals,text("Total  ·  SGD",16,INK,true),1,0);
+        flex(totals,text("Total",16,INK,true),1,0);
+        billDeal=add(totals,button("Bill discount",MINT,GREEN,()->discount(null,null)),0);
+        billDeal.setTextSize(13);
         total=add(totals,text("",32,INK,true),3);
         LinearLayout payments=add(right,row(),10);
         pay=place(payments,primary("Cash",()->sales.payment("Cash")),0,dp(65),1.65f,0);
@@ -179,7 +181,7 @@ final class Till extends Ui {
             boolean one=single(p);
             kind.setText(one?"LOOSE · 1 UNIT":p.optString("category").toUpperCase(Locale.ROOT));
             kind.setTextColor(one?0xff92550d:GREEN);name.setText(p.optString("name"));
-            price.setText(money(p.optLong("price")));
+            price.setText(money(p.optLong("deal",p.optLong("price"))));
             clickable(this,one?0xfffffaef:WHITE,one?0xffe9c489:LINE,()->put(p));
         }
     }
@@ -201,9 +203,25 @@ final class Till extends Ui {
             LinearLayout line=pad(column(),0,9);
             LinearLayout first=add(line,row(),0);
             flex(first,text(label(p),16,INK,true),1,0);
-            add(first,text(money(qty*price),17,INK,true),8);
-            LinearLayout ops=add(line,row(),7);
-            flex(ops,hint(money(price)+" each"),1,0);
+            TextView deal=add(first,button("Item discount",MINT,GREEN,()->
+                a.action("product",obj("id",id),v->discount(p,(JSONObject)v))),0);
+            pad(deal,6,4).setTextSize(12);
+            long regular=p.optLong("list",price);
+            boolean reduced=price<regular;
+            add(first,text(money(qty*price),17,reduced?GREEN:INK,true),8);
+            if(reduced){
+                LinearLayout summary=add(line,row(),2);
+                TextView original=add(summary,text(money(regular),14,GRAY,false),0);
+                original.setPaintFlags(original.getPaintFlags()|Paint.STRIKE_THRU_TEXT_FLAG);
+                add(summary,text(money(price)+" each",15,GREEN,true),7);
+                String rate=String.format(Locale.US,"%.2f",100.0*(regular-price)/regular)
+                    .replaceFirst("\\.?0+$","");
+                String savings=rate+"% OFF · Saved "+money((regular-price)*qty);
+                TextView badge=add(summary,pad(text(savings,13,GREEN,true),8,4),10);
+                badge.setBackground(box(MINT,0,8));
+            }
+            LinearLayout ops=add(line,row(),3);
+            flex(ops,reduced?new View(a):hint(money(price)+" each"),1,0);
             add(ops,button("−",BG,INK,()->adjust(id,-1)),3).setTextSize(21);
             add(ops,btn(""+qty,()->quantity(id)),3);
             add(ops,button("+",BG,INK,()->adjust(id,1)),3).setTextSize(21);
@@ -211,6 +229,25 @@ final class Till extends Ui {
             return line;
         }
     };
+    private void discount(JSONObject item,JSONObject product){
+        boolean all=item==null;
+        Store.check(cart.size()>0,"Add an item first");
+        long base=all?cart.subtotal():item.optLong("base");
+        Store.check(base<=99999999,"Check bill total");
+        long current=all?cart.total():item.optLong("price");
+        LinearLayout body=panel(all?"Bill discount":"Item discount",470);
+        if(all)add(body,hint("Subtotal "+money(base)+" · Changing items clears this bill discount."),6);
+        else{
+            add(body,text(label(item),17,INK,true),6);
+            String cost=product.isNull("costMills")?"Not set":"S$"+java.math.BigDecimal.valueOf(product.optLong("costMills"),3).toPlainString();
+            add(body,hint("Unit price "+money(base)+"   ·   Cost "+cost),6);
+            add(body,hint("Applies to all "+item.optInt("qty")+" units on this bill only."),4);
+        }
+        DiscountFields fields=new DiscountFields(body,null,base,current<base?current:-1);
+        LinearLayout actions=add(body,row(),14);
+        if(current<base)flex(actions,btn("Reset price",()->{cart.discount(item,base);close();bill();}),1,0);
+        flex(actions,primary("Apply discount",()->{cart.discount(item,fields.value());close();bill();}),1,6);
+    }
     private void adjust(long id,int delta){
         JSONObject p=cart.find(id);
         if(p!=null){cart.quantity(id,p.optInt("qty")+delta);bill();}
@@ -240,6 +277,8 @@ final class Till extends Ui {
         long n=0;
         for(int i=0;i<cart.size();i++)n+=cart.get(i).optInt("qty");
         count.setText(""+n);total.setText(money(cart.total()));
+        long saved=cart.subtotal()-cart.total();
+        billDeal.setText(saved==0?"Bill discount":"Bill discount\n−"+money(saved));
         tickets.notifyDataSetChanged();
         for(TextView b:new TextView[]{pay,other}){
             b.setEnabled(n>0);b.setAlpha(n>0?1f:.55f);

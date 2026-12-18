@@ -17,6 +17,7 @@ final class Store {
         db.disableWriteAheadLogging();
         db.setForeignKeyConstraintsEnabled(true);
         db.execSQL("CREATE TABLE IF NOT EXISTS product(id INTEGER PRIMARY KEY,name TEXT NOT NULL,category TEXT NOT NULL,price INTEGER NOT NULL CHECK(price>=0))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS product_deal(product INTEGER PRIMARY KEY REFERENCES product(id),price INTEGER NOT NULL CHECK(price>=0))");
         // Keep wholesale cost out of customer-facing queries and sale snapshots.
         db.execSQL("CREATE TABLE IF NOT EXISTS product_cost(product INTEGER PRIMARY KEY REFERENCES product(id),mills INTEGER NOT NULL CHECK(mills>=0))");
         db.execSQL("CREATE TABLE IF NOT EXISTS barcode(code TEXT PRIMARY KEY,product INTEGER NOT NULL REFERENCES product(id))");
@@ -97,7 +98,7 @@ final class Store {
         return p;
     }
     JSONObject product(long id) throws JSONException {
-        JSONObject p=query("SELECT p.*,"+SINGLE+" loose,l.pack,(SELECT product FROM loose WHERE pack=p.id) singleId FROM product p LEFT JOIN loose l ON l.product=p.id WHERE p.id=?",String.valueOf(id)).getJSONObject(0);
+        JSONObject p=query("SELECT p.*,(SELECT d.price FROM product_deal d WHERE d.product=p.id AND d.price<p.price) deal,"+SINGLE+" loose,l.pack,(SELECT product FROM loose WHERE pack=p.id) singleId FROM product p LEFT JOIN loose l ON l.product=p.id WHERE p.id=?",String.valueOf(id)).getJSONObject(0);
         JSONArray codes=new JSONArray();
         try(Cursor c=db.rawQuery("SELECT code FROM barcode WHERE product=? ORDER BY rowid",new String[]{""+id})){
             while(c.moveToNext()) codes.put(c.getString(0));
@@ -115,7 +116,7 @@ final class Store {
             args.add(term);args.add(term);
         }
         args.add(""+owner(text));args.add(""+Math.max(0,a.optInt("offset")));
-        return query("SELECT p.*,"+SINGLE+" loose,(SELECT code FROM barcode WHERE product=p.id ORDER BY rowid LIMIT 1) code FROM product p LEFT JOIN loose l ON l.product=p.id LEFT JOIN product parent ON parent.id=l.pack"+
+        return query("SELECT p.*,(SELECT d.price FROM product_deal d WHERE d.product=p.id AND d.price<p.price) deal,"+SINGLE+" loose,(SELECT code FROM barcode WHERE product=p.id ORDER BY rowid LIMIT 1) code FROM product p LEFT JOIN loose l ON l.product=p.id LEFT JOIN product parent ON parent.id=l.pack"+
             where+" ORDER BY (p.id=?) DESC,coalesce(l.pack,p.id),p.id LIMIT 49 OFFSET ?",args.toArray(new String[0]));
     }
     long save(long id,String name,String category,long price,Collection<String> codes,boolean merge){
@@ -165,11 +166,15 @@ final class Store {
         long total=0;
         for(int i=0;i<cart.length();i++){
             JSONObject line=cart.getJSONObject(i);
-            JSONObject p=query("SELECT p.*,"+SINGLE+" loose FROM product p LEFT JOIN loose l ON l.product=p.id WHERE p.id=?",line.getString("id")).getJSONObject(0);
+            JSONObject p=query("SELECT p.*,(SELECT d.price FROM product_deal d WHERE d.product=p.id AND d.price<p.price) deal,"+SINGLE+" loose FROM product p LEFT JOIN loose l ON l.product=p.id WHERE p.id=?",line.getString("id")).getJSONObject(0);
             int qty=line.getInt("qty");
             check(qty>0 && qty<=9999,"Quantity must be 1 to 9999");
-            check(p.getLong("price")==line.getLong("price"),"Price changed. Remove and add the product again.");
-            total+=p.getLong("price")*qty;
+            long charged=line.getLong("price"),base=p.optLong("deal",p.getLong("price"));
+            check(p.getLong("price")==line.optLong("list",charged) && base==line.optLong("base",charged),"Price changed. Remove and add the product again.");
+            check(charged>=0 && charged<=base,"Invalid discounted price");
+            p.remove("deal");
+            p.put("price",charged);
+            total+=charged*qty;
             items.put(p.put("qty",qty));
         }
         check(items.length()>0 && total<=99999999,"Check bill total");
@@ -328,6 +333,14 @@ final class Store {
                 result=product(productId);
             }else if(action.equals("save")){
                 long id=save(a.optLong("id"),a.getString("name"),a.optString("category"),a.getLong("price"),codes(a.optString("codes")),false);
+                if(a.has("deal")){
+                    db.execSQL("DELETE FROM product_deal WHERE product=?",new Object[]{id});
+                    if(!a.isNull("deal")){
+                        long deal=a.getLong("deal");
+                        check(deal>=0 && deal<a.getLong("price"),"Check product discount");
+                        db.execSQL("INSERT INTO product_deal(product,price) VALUES(?,?)",new Object[]{id,deal});
+                    }
+                }
                 if(a.has("costMills"))setCost(id,a.isNull("costMills")?null:a.getLong("costMills"));
                 if(a.optLong("id")==0 && a.optBoolean("loose")){
                     long pack=a.optLong("pack");

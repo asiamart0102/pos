@@ -37,7 +37,7 @@ final class Products extends Ui {
                 LinearLayout details=flex(row,column(),1,0);
                 add(details,text(label(p),16,INK,true),0);
                 add(details,hint(p.optString("code")+"  ·  "+p.optString("category")),4);
-                add(row,text(money(p.optLong("price")),17,GREEN,true),5);
+                add(row,text(money(p.optLong("deal",p.optLong("price"))),17,GREEN,true),5);
                 clickable(row,WHITE,LINE,()->link(p.optLong("id"),code));
             });
             LinearLayout pages=add(results,row(),10);
@@ -97,17 +97,21 @@ final class Products extends Ui {
             }
             aliases.setText(value);add(body,aliases,4);
         }
-        Runnable save=()->save(id,pack,loose,name,price,cost,group,aliases,false);
-        Runnable sale=()->save(id,pack,loose,name,price,cost,group,aliases,true);
+        add(body,hint("Product discount · Applies to future sales. Clear both fields to remove."),12);
+        DiscountFields deal=new DiscountFields(body,price,0,p.optLong("deal",-1));
+        Runnable save=()->save(id,pack,loose,name,price,cost,group,aliases,deal,false);
+        Runnable sale=()->save(id,pack,loose,name,price,cost,group,aliases,deal,true);
         LinearLayout buttons=add(body,row(),16);
         if(loose)flex(buttons,btn("Save only",save),1,0);
         boolean addNow=loose||!code.isEmpty();
         flex(buttons,primary(addNow?"Save and add to bill":"Save product",addNow?sale:save),1.6f,loose?8:0);
     }
-    private void save(long id,long pack,boolean loose,EditText name,EditText price,EditText cost,EditText group,EditText aliases,boolean addNow){
+    private void save(long id,long pack,boolean loose,EditText name,EditText price,EditText cost,EditText group,EditText aliases,DiscountFields deal,boolean addNow){
         Long mills=Workbook.costMills(val(cost));
         JSONObject args=obj("id",id,"pack",pack,"loose",loose,"name",val(name),"price",cents(val(price)),
             "costMills",mills==null?JSONObject.NULL:mills,"category",val(group),"codes",val(aliases));
+        long net=deal.value();
+        try{args.put("deal",net<deal.regular()?net:JSONObject.NULL);}catch(JSONException e){throw new IllegalStateException(e);}
         a.action("save",args,result->{
             JSONObject saved=(JSONObject)result;
             if(addNow)till.put(saved);

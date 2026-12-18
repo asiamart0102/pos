@@ -222,6 +222,31 @@ public class NativeTest {
         click("Clear");click("Remove all items");assertEquals(0,a.till.cart.size());
         field(0).setText("Oreo");click("Oreo single");assertEquals(75,a.till.cart.total());
     }
+    @Test public void discounts()throws Exception{
+        login();
+        JSONObject p=(JSONObject)a.perform("save",obj("name","Tea","price",1000,"costMills",6250,"codes","TEA"));
+        a.till.put(p);
+        Basket cart=a.till.cart;
+        click("Item discount");waitFor("Apply discount");
+        field(0).setText("9");click("Apply discount");assertEquals(900,cart.total());
+        waitFor("10% OFF · Saved $1.00");
+        TextView original=(TextView)waitFor("$10.00");
+        assertTrue((original.getPaintFlags()&android.graphics.Paint.STRIKE_THRU_TEXT_FLAG)!=0);
+        click("Item discount");waitFor("Apply discount");
+        field(1).setText("10");click("Apply discount");assertEquals(900,cart.total());
+        a.till.put(p);assertEquals(1800,cart.total());
+        waitFor("10% OFF · Saved $2.00");
+        assertEquals("2 × $9.00",cart.customer("",false,0).lines[0].units);
+        click("Bill discount");field(0).setText("17.99");click("Apply discount");
+        assertEquals(1799,cart.customer("",false,0).total);
+        JSONObject sale=(JSONObject)a.perform("checkout",cart.checkout("Cash",2000,"net"));
+        assertEquals(1799,sale.getLong("total"));
+        assertFalse(sale.toString().contains("costMills"));
+        cart.clear();
+        a.perform("save",obj("id",p.getLong("id"),"name","Tea","price",1000,"deal",850,"codes","TEA"));
+        cart.add((JSONObject)a.perform("scan",obj("code","TEA")));
+        assertEquals(850,cart.total());
+    }
     @Test public void refundAndVoid()throws Exception{
         login();
         JSONObject p=(JSONObject)a.perform("save",obj("name","Eggs","price",250,"codes","EGG"));

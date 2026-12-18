@@ -90,6 +90,34 @@ class Ui {
     EditText field(LinearLayout p,String title,String initial,int type){
         add(p,hint(title),14);return add(p,input(title,initial,type),5);
     }
+    final class DiscountFields {
+        final EditText amount,percent;
+        final EditText selling;
+        final long base;
+        DiscountFields(LinearLayout body,EditText selling,long base,long current){
+            this.selling=selling;this.base=base;
+            LinearLayout inputs=add(body,row(),0);
+            amount=field(flex(inputs,column(),1,0),"Final price · S$",current>=0?Receipt.money(current):"",DECIMAL);
+            percent=field(flex(inputs,column(),1,10),"Or discount · %","",DECIMAL);
+            TextView preview=add(body,text("",15,GREEN,true),8);
+            Runnable show=()->{
+                try{
+                    long regular=regular(),net=value();
+                    String rate=String.format(java.util.Locale.US,"%.2f",regular==0?0:100.0*(regular-net)/regular).replaceFirst("\\.00$","");
+                    preview.setText("Charge "+money(net)+"   ·   Save "+money(regular-net)+" ("+rate+"%)");
+                }catch(RuntimeException ex){preview.setText(ex.getMessage());}
+            };
+            watch(amount,()->{if(!val(amount).isEmpty()&&!val(percent).isEmpty())percent.setText("");show.run();});
+            watch(percent,()->{if(!val(percent).isEmpty()&&!val(amount).isEmpty())amount.setText("");show.run();});
+            if(selling!=null)watch(selling,show);
+            show.run();
+        }
+        long regular(){return selling==null?base:Basket.cents(val(selling));}
+        long value(){
+            if(val(amount).isEmpty()&&val(percent).isEmpty())return regular();
+            return Basket.charge(regular(),val(amount),val(percent));
+        }
+    }
     void watch(EditText e,Runnable r){
         e.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int i,int n,int c){}
